@@ -68,28 +68,31 @@ function node(title,sub,stage){let cls=mode==="eval"?"done":stage===step?"active
 const arrow='<span class="arrow" aria-hidden="true">→</span>';
 function flow(nodes){return '<div class="flow-line">'+nodes.join(arrow)+'</div>';}
 function row(model,content){return '<div class="arch-row '+(model==="MAE"?"mae":"jepa")+'"><span class="model-tag '+(model==="MAE"?"mae-tag":"jepa-tag")+'">'+model+'</span><div class="pipeline">'+content+'</div></div>';}
-function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="▶ Play";$("play").setAttribute("aria-label","Play walkthrough");}
+function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="Play sequence";$("play").setAttribute("aria-label","Play walkthrough");}
 function renderArch(){
  $("train-mode").classList.toggle("active",mode==="train");$("eval-mode").classList.toggle("active",mode==="eval");
  $("train-mode").setAttribute("aria-pressed",mode==="train");$("eval-mode").setAttribute("aria-pressed",mode==="eval");
- $("step-controls").hidden=mode==="eval";
+ $("step-controls").hidden=mode==="eval";$("play").hidden=mode==="eval";
  if(mode==="eval"){
   $("arch-stage").innerHTML=row("MAE",flow([node("Full image","All patches",0),node("Encoder","Pretrained weights",0),node("Task head","Linear probe / fine-tune",0)]))+row("I-JEPA",flow([node("Full image","All patches",0),node("Target encoder","EMA weights",0),node("Average pool","Global image vector",0),node("Task head","Linear probe / fine-tune",0)]));
   $("step-kicker").textContent="Downstream evaluation";$("step-title").textContent="The pretraining heads are not required."; $("step-description").textContent="The MAE decoder and I-JEPA predictor are discarded for standard downstream recognition. A linear probe freezes encoder weights and trains a linear classifier; fine-tuning adapts some or all pretrained weights. The original I-JEPA paper uses its target encoder for evaluation."; $("step-formula").textContent="";return;
  }
  $("steps").innerHTML=steps.map((s,i)=>'<button class="step '+(i===step?'active':'')+'" data-step="'+i+'" aria-pressed="'+(i===step)+'">'+(i+1)+'. '+s.name+'</button>').join("");
  $("prev").disabled=step===0;$("next").disabled=step===steps.length-1;
- const mTop=flow([node("Visible patches","Random mask",0),node("Encoder","Visible tokens",1),node("Decoder","+ mask positions",2),node("Pixel prediction","p̂",2),node("Pixel loss","p̂ vs. p",3)]);
- const mBottom=flow([node("Original image","Masked RGB targets",0),node("Select pixels","p",3),node("Pixel loss","Ground-truth branch",3)]);
- const jTop=flow([node("Context patches","Target overlap removed",0),node("Context encoder","fθ",1),node("Predictor","+ target positions",2),node("Feature prediction","ŝ",2),node("Feature loss","ŝ vs. s",3)]);
- const jBottom=flow([node("Full image","All patches",0),node("Target encoder","fθ̄  ·  stop gradient",1),node("Select target vectors","s",3),node("Feature loss","Target branch",3)]);
- $("arch-stage").innerHTML=row("MAE",mTop+mBottom+'<div class="branch-note '+(step===4?'update-highlight':'')+'"><b>Update:</b> pixel loss gradients → encoder + decoder.</div>')+row("I-JEPA",jTop+jBottom+'<div class="branch-note '+(step===4?'update-highlight':'')+'"><b>Update:</b> feature loss gradients → context encoder + predictor. Context encoder weights → target encoder via EMA.</div>');
+ const mTop=flow([node("Visible patches","Random mask",0),node("Encoder","Visible tokens",1),node("Decoder","+ positional mask tokens",2),node("Predicted pixels","p̂",2)]);
+ const mBottom=flow([node("Original image","Full image",0),node("Select masked pixels","Ground-truth target p",3)]);
+ const jTop=flow([node("Context patches","Target overlap removed",0),node("Context encoder","fθ",1),node("Predictor","+ target positions",2),node("Predicted features","ŝ",2)]);
+ const jBottom=flow([node("Full image","All patches",0),node("Target encoder","fθ̄ · stop gradient",1),node("Select target vectors","Ground-truth features s",3)]);
+ function merge(top,bottom,label,sub){
+   return '<div class="training-flow"><div class="branch-stack">'+top+bottom+'</div><div class="merge" aria-hidden="true"></div>'+node(label,sub,3).replace('class="node ','class="node loss-box ')+'</div>';
+ }
+ $("arch-stage").innerHTML=row("MAE",merge(mTop,mBottom,"Pixel loss","‖p̂ − p‖²")+'<div class="branch-note '+(step===4?'update-highlight':'')+'"><b>Update:</b> gradients update the encoder and decoder.</div>')+row("I-JEPA",merge(jTop,jBottom,"Feature loss","‖ŝ − s‖²")+'<div class="branch-note '+(step===4?'update-highlight':'')+'"><b>Update:</b> gradients update the context encoder and predictor; the target encoder is updated through EMA.</div>');
  const current=steps[step];$("step-kicker").textContent="Training · step "+(step+1)+" of "+steps.length;$("step-title").textContent=current.title;$("step-description").textContent=current.description;$("step-formula").textContent=current.formula;
 }
 function setStep(s,manual=true){if(manual)stop();step=Math.max(0,Math.min(steps.length-1,s));renderArch();}
 $("steps").addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(b)setStep(+b.dataset.step);});
 $("prev").addEventListener("click",()=>setStep(step-1));$("next").addEventListener("click",()=>setStep(step+1));
-$("play").addEventListener("click",()=>{if(timer!==null){stop();return;}if(step===steps.length-1)setStep(0,false);$("play").textContent="Ⅱ Pause";$("play").setAttribute("aria-label","Pause walkthrough");timer=setInterval(()=>{if(step===steps.length-1){stop();return;}setStep(step+1,false);if(step===steps.length-1)stop();},2100);});
+$("play").addEventListener("click",()=>{if(timer!==null){stop();return;}if(step===steps.length-1)setStep(0,false);$("play").textContent="Pause sequence";$("play").setAttribute("aria-label","Pause walkthrough");timer=setInterval(()=>{if(step===steps.length-1){stop();return;}setStep(step+1,false);if(step===steps.length-1)stop();},2100);});
 $("train-mode").addEventListener("click",()=>{mode="train";stop();renderArch();});$("eval-mode").addEventListener("click",()=>{mode="eval";stop();renderArch();});
 renderArch();
 
@@ -134,6 +137,6 @@ function selectBenchmark(name){
 document.querySelectorAll("[data-bench]").forEach(b=>b.addEventListener("click",()=>selectBenchmark(b.dataset.bench)));$("scale").addEventListener("change",renderResults);selectBenchmark("linear");
 (async()=>{
  try{await Promise.all(Object.entries(window.DEMO_PHOTOS).map(async([name,src])=>photos[name]=await loadImage(src)));
- drawMask($("hero-mae"),photos.china,maeMask(75,3461),"context");drawMask($("hero-jepa"),photos.china,blockMask(6,4,13,3461^0xBEEF),"context");renderMask();renderFeature();}
+ renderMask();renderFeature();}
  catch(error){console.error("Image loading failed",error);$("mask-note").textContent="The sample images could not be loaded. Check that assets/photos.js is included in the repository.";}
 })();

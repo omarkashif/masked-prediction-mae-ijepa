@@ -1,74 +1,133 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="An interactive graduate seminar companion comparing pixel-space and latent-space masked prediction in MAE and I-JEPA.">
-<title>Masked Prediction — MAE × I-JEPA</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Seminar materials and interactive illustrations of masked prediction in MAE and I-JEPA. Heidelberg University, Winter Semester 2026/27.">
+<title>Masked Prediction: Pixel Targets versus Latent Targets</title>
 <link rel="stylesheet" href="style.css">
 <script src="assets/photos.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
-<header class="site-header"><div class="nav-wrap"><a class="wordmark" href="#top"><span class="mark"><i></i><i></i><i></i><i></i></span> Masked Prediction</a><nav aria-label="Sections"><a href="#masking">Masking</a><a href="#architecture">Architecture</a><a href="#representations">Representations</a><a href="#results">Evidence</a><a href="#materials">Materials</a></nav><a class="nav-cta" href="#masking">Explore the lab <span aria-hidden="true">↗</span></a></div></header>
 <main id="top">
-<section class="hero wrap">
-<div class="hero-copy"><p class="eyebrow"><span class="dot"></span> Heidelberg University · Graduate seminar · WS 2026/27</p>
-<h1>Beyond<br>reconstructing <em>pixels.</em></h1>
-<p class="lead">What should a vision model learn to predict? Explore how Masked Autoencoders (MAE) reconstruct missing pixels, while I-JEPA predicts representations of missing regions.</p>
-<div class="actions"><a class="button primary" href="#masking">Start exploring <span aria-hidden="true">↓</span></a><a class="button secondary" href="#materials">Seminar materials</a></div>
-<p class="byline">Omar Kashif Majeed &amp; Pratik Goyal<br><span>Predictive Learning in Latent Space · 30 November 2026</span></p></div>
-<div class="hero-visual">
-<div class="visual-label"><span>ONE IMAGE, TWO OBJECTIVES</span><span class="live"><i></i> Interactive lab</span></div>
-<div class="hero-photo"><img src="assets/china.jpg" alt="Traditional Chinese building with ornate roofs and trees"><div class="photo-caption">Original image</div></div>
-<div class="hero-split"><div class="hero-tile"><canvas id="hero-mae" width="280" height="280" aria-label="Random patch masking illustration" role="img"></canvas><div><b class="mae-text">MAE</b><span>Pixel targets</span></div></div><div class="hero-tile"><canvas id="hero-jepa" width="280" height="280" aria-label="Block masking illustration" role="img"></canvas><div><b class="jepa-text">I-JEPA</b><span>Latent targets</span></div></div></div>
-<div class="hero-note">Same training intuition. Different prediction spaces.</div>
-</div></section>
-
-<section class="section wrap" id="masking"><div class="section-heading"><span class="kicker">01 / THE INPUT</span><h2>What can the model see?</h2><p>Change the masking parameters on a real photograph. Compare scattered missing patches with larger target regions.</p></div>
-<div class="lab">
-<div class="lab-toolbar"><div><h3>Masking playground</h3><span class="muted">Shared image · 14 × 14 patch grid</span></div><div class="toolbar-actions"><label class="sr-only" for="photo">Sample image</label><select id="photo"><option value="china">Temple</option><option value="flower">Flower</option><option value="custom" hidden>My image</option></select><label class="button small secondary upload" for="upload">Upload image<input id="upload" type="file" accept="image/*"></label><button id="resample" class="button small primary">↻ Resample</button><button id="reset" class="button small secondary">Reset</button></div></div>
-<div class="comparison">
-<article class="model mae"><div class="model-header"><span class="model-tag mae-tag">MAE</span><span class="model-title">Random patch masking</span></div>
-<div class="controls"><label class="range-label" for="mae-ratio">Masked patches <output id="mae-ratio-out"></output></label><input id="mae-ratio" type="range" min="10" max="90" value="75" step="5"></div>
-<div class="image-pair"><figure><canvas id="mae-input" role="img" aria-label="Visible image patches for MAE" width="280" height="280"></canvas><figcaption>Encoder input</figcaption></figure><figure><canvas id="mae-target" role="img" aria-label="Masked ground truth pixel patches" width="280" height="280"></canvas><figcaption>Ground-truth pixels</figcaption></figure></div>
-<div class="statline"><span><b id="mae-visible"></b> visible</span><span><b id="mae-masked"></b> masked</span><span><b>196</b> total</span></div>
-<p class="explain"><b>Prediction task:</b> the decoder reconstructs the original RGB values of the hidden patches using the encoded context and position-aware mask tokens.</p><div class="equation">L = mean over masked patches ‖p̂ᵢ − pᵢ‖²</div>
-</article>
-<article class="model jepa"><div class="model-header"><span class="model-tag jepa-tag">I-JEPA</span><span class="model-title">Multi-block masking</span></div>
-<div class="controls jepa-controls"><label class="range-label" for="jepa-size">Target block side <output id="jepa-size-out"></output></label><input id="jepa-size" type="range" min="3" max="7" value="6"><label class="range-label" for="jepa-blocks">Target blocks <output id="jepa-blocks-out"></output></label><input id="jepa-blocks" type="range" min="1" max="5" value="4"><label class="range-label" for="jepa-context">Context block side <output id="jepa-context-out"></output></label><input id="jepa-context" type="range" min="10" max="14" value="13"></div>
-<div class="image-pair"><figure><canvas id="jepa-input" width="280" height="280" role="img" aria-label="I-JEPA context patches with target regions excluded"></canvas><figcaption>Context encoder input</figcaption></figure><figure><canvas id="jepa-target" width="280" height="280" role="img" aria-label="Full image with target blocks outlined"></canvas><figcaption>Target regions in full image</figcaption></figure></div>
-<div class="statline"><span><b id="jepa-visible"></b> context</span><span><b id="jepa-masked"></b> unique target</span><span><b id="jepa-unused"></b> unused</span></div>
-<p class="explain"><b>Prediction task:</b> encode the full image with a target encoder and select its target-block feature vectors. Predict those vectors from the context and target positions.</p><div class="equation">L = mean over target blocks Σ ‖ŝᵢ − sᵢ‖²</div>
-</article></div>
-<div class="lab-footer"><div class="legend"><span><i class="sw context"></i> Visible context</span><span><i class="sw target"></i> Target region</span><span><i class="sw hidden"></i> Hidden / unused</span></div><p id="mask-note">Simplified square-block sampling; I-JEPA uses random scales and aspect ratios. Overlapping target patches are removed from context. No model is run.</p></div>
-</div></section>
-
-<section class="section wrap" id="architecture"><div class="section-heading"><span class="kicker">02 / THE COMPUTATION</span><h2>Follow the information.</h2><p>Step through training or switch to downstream evaluation to see what each architecture actually uses.</p></div>
-<div class="lab arch-lab">
-<div class="lab-toolbar"><div><h3>Architecture walkthrough</h3><span class="muted">Side-by-side computational flow</span></div><div class="seg" role="group" aria-label="Architecture mode"><button class="active" id="train-mode" aria-pressed="true">Training</button><button id="eval-mode" aria-pressed="false">Evaluation</button></div></div>
-<div class="step-controls" id="step-controls"><div id="steps" class="steps" role="group" aria-label="Training steps"></div><div class="step-actions"><button class="button small secondary" id="prev" aria-label="Previous step">←</button><button class="button small secondary" id="play">▶ Play</button><button class="button small primary" id="next" aria-label="Next step">Next →</button></div></div>
-<div class="arch-stage" id="arch-stage"></div>
-<div class="step-detail" aria-live="polite"><div><span class="kicker" id="step-kicker"></span><h3 id="step-title"></h3></div><div><p id="step-description"></p><div id="step-formula" class="equation"></div></div></div>
-<div class="lab-footer"><p>Target-encoder weights are updated by an exponential moving average (EMA), not by backpropagation. In the I-JEPA paper, downstream evaluation uses the target encoder (Appendix A).</p></div>
-</div></section>
-
-<section class="section wrap" id="representations"><div class="section-heading"><span class="kicker">03 / THE TARGET SPACE</span><h2>Same object, different pixels.</h2><p>What if the exact color and brightness change, but the broad image structure stays recognizable? Try an actual, small numerical experiment.</p></div>
-<div class="lab representation-lab"><div class="lab-toolbar"><div><h3>Pixel space vs. feature space</h3><span class="muted">Computed in your browser · Hand-designed feature, not learned embeddings</span></div><button id="feature-reset" class="button small secondary">Reset experiment</button></div>
-<div class="representation-grid"><aside class="feature-controls"><label for="ref-photo">Reference image</label><select id="ref-photo"><option value="flower">Flower</option><option value="china">Temple</option></select><label for="variation">Comparison</label><select id="variation"><option value="same">Same scene, modified appearance</option><option value="other">Different photograph</option></select><label class="range-label" for="tone">Color tint <output id="tone-out"></output></label><input id="tone" type="range" min="-100" max="100" value="40"><label class="range-label" for="brightness">Brightness <output id="brightness-out"></output></label><input id="brightness" type="range" min="-60" max="60" value="20"><label class="range-label" for="noise">Noise <output id="noise-out"></output></label><input id="noise" type="range" min="0" max="65" value="25"><div class="hint">Try a strong tint, then choose a different photograph. Which measure responds to appearance rather than coarse structure?</div></aside>
-<div class="feature-content"><div class="reference-pair"><figure><canvas id="ref-image" width="192" height="192" role="img" aria-label="Reference image"></canvas><figcaption>Reference</figcaption></figure><figure><canvas id="changed-image" width="192" height="192" role="img" aria-label="Modified comparison image"></canvas><figcaption>Comparison</figcaption></figure><figure><canvas id="ref-feature" width="192" height="192" role="img" aria-label="Reference coarse feature heatmap"></canvas><figcaption>Reference features</figcaption></figure><figure><canvas id="changed-feature" width="192" height="192" role="img" aria-label="Comparison coarse feature heatmap"></canvas><figcaption>Comparison features</figcaption></figure></div>
-<div class="distance-grid"><div class="distance"><span>Pixel difference</span><div class="distnum"><b id="pixel-score">—</b><small> standardized scale 0–1</small></div><div class="meter"><div id="pixel-bar" class="mae-fill"></div></div><p>RGB root-mean-square difference, normalized by 255.</p></div><div class="distance"><span>Coarse feature difference</span><div class="distnum"><b id="feature-score">—</b><small> standardized scale 0–1</small></div><div class="meter"><div id="feature-bar" class="jepa-fill"></div></div><p>Cosine distance of standardized 8 × 8 grayscale means, divided by 2.</p></div></div>
-<p class="figure-note">Feature heatmaps: cool = below mean, warm = above mean. These distances use different definitions and are not directly comparable in magnitude.</p></div></div>
-<div class="insight"><b>The capacity argument, in miniature</b><p>A target representation can discard information that is irrelevant to the prediction task. Here, we deliberately engineered a coarse feature that ignores certain appearance details. I-JEPA instead learns its target representation during training; the experiment does not establish semantic invariance or model performance.</p></div>
-</div></section>
-
-<section class="section wrap" id="results"><div class="section-heading"><span class="kicker">04 / THE EVIDENCE</span><h2>What do the papers report?</h2><p>Compare selected reported results, with the evaluation protocol and pretraining schedule kept visible.</p></div>
-<div class="lab results-lab"><div class="lab-toolbar"><div><h3>ImageNet-1K benchmarks</h3><span class="muted">Assran et al. (2023), Tables 1, 2 and 7</span></div><div class="seg results-tabs" role="group" aria-label="Benchmark"><button class="active" data-bench="linear" aria-pressed="true">Linear probe</button><button data-bench="lowshot" aria-pressed="false">1% labels</button><button data-bench="ablation" aria-pressed="false">Target ablation</button></div></div>
-<div class="results-body"><div class="results-top"><div><h3 id="result-title"></h3><p id="result-desc" class="muted"></p></div><label id="scale-label">Backbone <select id="scale"></select></label></div><div id="chart" class="chart" aria-live="polite"></div><div class="result-insight"><strong id="delta"></strong><p id="result-note"></p></div><p class="figure-note">Top-1 accuracy (%). Bars start at zero. These are reported results, not experiments performed by this website. <a href="https://arxiv.org/pdf/2301.08243" target="_blank" rel="noopener noreferrer">Read the original paper ↗</a></p></div></div>
+<header class="project-header">
+<p class="affiliation">Predictive Learning in Latent Space &middot; Winter Semester 2026/27</p>
+<h1>Masked Prediction:<br class="title-break"> Pixel Targets versus Latent Targets</h1>
+<p class="authors">Omar Kashif Majeed and Pratik Goyal</p>
+<p class="affiliation">M.Sc. Data and Computer Science, Heidelberg University<br>Seminar presentation &middot; 30 November 2026</p>
+<p class="resources"><a href="materials/presentation.pdf">Presentation (PDF)</a><span> / </span><a href="materials/handout.pdf">Handout (PDF)</a><span> / </span><a href="materials/essay.pdf">Essay (PDF)</a></p>
+</header>
+<nav class="contents" aria-label="Contents"><a href="#masking">Masking</a><a href="#architecture">Architecture</a><a href="#representations">Target space</a><a href="#results">Experiments</a><a href="#references">References</a></nav>
+<section class="abstract">
+<h2>Abstract</h2>
+<p>Masked image modeling learns visual representations by predicting information missing from an input image. Masked Autoencoders (MAE) [<a href="#ref-mae">1</a>] reconstruct masked pixels, whereas the Image-based Joint-Embedding Predictive Architecture (I-JEPA) [<a href="#ref-ijepa">2</a>] predicts features of masked regions. This seminar compares the two approaches, focusing on the masking strategy, training objective, and the implications of predicting in representation space rather than pixel space.</p>
+<p>The following interactive figures supplement the seminar materials. Figures 1 and 2 illustrate the methods schematically; Figure 3 calculates a deliberately simple feature representation in the browser. The quantitative results in Section 4 are taken from the original I-JEPA paper.</p>
 </section>
-<section class="section wrap" id="materials"><div class="section-heading"><span class="kicker">SEMINAR RESOURCES</span><h2>Read the full story.</h2><p>Materials from the graduate seminar at Heidelberg University.</p></div><div class="materials-grid">
-<a class="material-card" href="materials/presentation.pdf"><span class="document-icon">▤</span><div><h3>Presentation</h3><p>Motivation, architecture and experimental comparison.</p></div><span class="open-arrow">↗</span></a>
-<a class="material-card" href="materials/handout.pdf"><span class="document-icon">▤</span><div><h3>Handout</h3><p>Background concepts and terminology.</p></div><span class="open-arrow">↗</span></a>
-<a class="material-card" href="materials/essay.pdf"><span class="document-icon">▤</span><div><h3>Essay</h3><p>Extended discussion and analysis.</p></div><span class="open-arrow">↗</span></a>
-</div><div class="references"><h3>Primary references</h3><a href="https://arxiv.org/abs/2111.06377" target="_blank" rel="noopener noreferrer">He et al. (2022). <em>Masked Autoencoders Are Scalable Vision Learners.</em> CVPR. ↗</a><a href="https://arxiv.org/abs/2301.08243" target="_blank" rel="noopener noreferrer">Assran et al. (2023). <em>Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture.</em> CVPR. ↗</a><a href="assets/ATTRIBUTION.md">Photograph attribution and licenses ↗</a></div></section>
-</main><footer><div class="wrap footer-wrap"><div><b>Masked Prediction · MAE × I-JEPA</b><p>Omar Kashif Majeed &amp; Pratik Goyal · Heidelberg University</p></div><a href="#top">Back to top ↑</a></div></footer>
-</body></html>
+<section id="masking">
+<h2>1. Masking strategies</h2>
+<p>Both methods encode a subset of visible patches. MAE masks individual patches at random, while I-JEPA samples larger target blocks. The I-JEPA context block excludes any patches shared with the targets.</p>
+<figure class="interactive-figure">
+<div class="figure-toolbar">
+<div class="control-inline"><label for="photo">Image</label><select id="photo"><option value="china">Temple</option><option value="flower">Flower</option><option value="custom" hidden>My image</option></select><label class="file-label" for="upload">Choose file<input id="upload" type="file" accept="image/*"></label></div>
+<div class="control-inline"><button id="resample">Resample masks</button><button id="reset">Reset</button></div>
+</div>
+<div class="method-columns">
+<div class="method mae">
+<h3>(a) MAE</h3>
+<div class="mask-controls">
+<label class="range-label" for="mae-ratio">Masking ratio <output id="mae-ratio-out"></output></label>
+<input id="mae-ratio" type="range" min="10" max="90" value="75" step="5">
+<p class="control-note">The original MAE paper uses a 75% masking ratio in its default configuration.</p>
+</div>
+<div class="image-pair">
+<div><canvas id="mae-input" role="img" aria-label="Visible image patches for MAE" width="280" height="280"></canvas><div class="subcaption">Encoder input</div></div>
+<div><canvas id="mae-target" role="img" aria-label="Masked ground truth pixel patches" width="280" height="280"></canvas><div class="subcaption">Masked RGB targets</div></div>
+</div>
+<table class="patch-table"><thead><tr><th>Visible patches</th><th>Masked patches</th><th>Total</th></tr></thead><tbody><tr><td id="mae-visible">—</td><td id="mae-masked">—</td><td>196</td></tr></tbody></table>
+<p class="method-note">The decoder predicts the RGB values of the hidden patches from the visible embeddings and positional mask tokens.</p>
+</div>
+<div class="method jepa">
+<h3>(b) I-JEPA</h3>
+<div class="mask-controls">
+<label class="range-label" for="jepa-size">Target block side <output id="jepa-size-out"></output></label><input id="jepa-size" type="range" min="3" max="7" value="6">
+<label class="range-label" for="jepa-blocks">Number of targets <output id="jepa-blocks-out"></output></label><input id="jepa-blocks" type="range" min="1" max="5" value="4">
+<label class="range-label" for="jepa-context">Context block side <output id="jepa-context-out"></output></label><input id="jepa-context" type="range" min="10" max="14" value="13">
+</div>
+<div class="image-pair">
+<div><canvas id="jepa-input" width="280" height="280" role="img" aria-label="I-JEPA context patches with target regions excluded"></canvas><div class="subcaption">Context encoder input</div></div>
+<div><canvas id="jepa-target" width="280" height="280" role="img" aria-label="Full image with target blocks outlined"></canvas><div class="subcaption">Target locations</div></div>
+</div>
+<table class="patch-table"><thead><tr><th>Context patches</th><th>Unique targets</th><th>Unused</th></tr></thead><tbody><tr><td id="jepa-visible">—</td><td id="jepa-masked">—</td><td id="jepa-unused">—</td></tr></tbody></table>
+<p class="method-note">The target encoder receives the full image; representations at the selected target locations are used as prediction targets.</p>
+</div>
+</div>
+<div class="legend"><span><i class="sw context"></i>Visible context</span><span><i class="sw target"></i>Target patch / block</span><span><i class="sw hidden"></i>Hidden or unused</span></div>
+<figcaption><b>Figure 1.</b> Comparison of random patch masking and multi-block masking on a 14 &times; 14 grid. <span id="mask-note">Target patches are excluded from the context.</span></figcaption>
+</figure>
+</section>
+
+<section id="architecture">
+<h2>2. Training objectives and architecture</h2>
+<p>The main distinction is not merely the mask shape, but the target of the prediction. MAE minimizes a reconstruction error in pixel space. I-JEPA minimizes a distance between predicted and target-encoder representations.</p>
+<div class="equations"><div><span class="eq-label">MAE</span><span class="equation"><i>L</i><sub>MAE</sub> = (1 / |<i>M</i>|) ∑<sub><i>i</i>∈<i>M</i></sub> ‖<i>p̂</i><sub><i>i</i></sub> − <i>p</i><sub><i>i</i></sub>‖²</span></div><div><span class="eq-label">I-JEPA</span><span class="equation"><i>L</i><sub>I-JEPA</sub> = (1 / <i>K</i>) ∑<sub><i>k</i>=1</sub><sup><i>K</i></sup> ∑<sub><i>i</i>∈<i>B</i><sub><i>k</i></sub></sub> ‖<i>ŝ</i><sub><i>i</i></sub> − <i>s</i><sub><i>i</i></sub>‖²</span></div></div>
+<p class="notation">Here, <i>M</i> denotes the set of masked patches and <i>B</i><sub><i>k</i></sub> is the <i>k</i>th target block; normalization is shown schematically.</p>
+<figure class="interactive-figure">
+<div class="figure-toolbar">
+<div class="seg" role="group" aria-label="Architecture mode"><button class="active" id="train-mode" aria-pressed="true">Training</button><button id="eval-mode" aria-pressed="false">Downstream evaluation</button></div>
+<div class="step-actions"><button id="play">Play sequence</button></div></div>
+<div class="step-controls" id="step-controls"><div id="steps" class="steps" role="group" aria-label="Training steps"></div><div class="step-actions"><button id="prev" aria-label="Previous step">Previous</button><button id="next" aria-label="Next step">Next</button></div></div>
+<div class="arch-stage" id="arch-stage"></div>
+<div class="step-detail" aria-live="polite"><div class="step-heading"><span id="step-kicker"></span><h3 id="step-title"></h3></div><p id="step-description"></p><div id="step-formula" class="equation"></div></div>
+<figcaption><b>Figure 2.</b> Schematic training and evaluation pipelines. The active stage is highlighted. The target encoder supplies detached targets and follows the context encoder through EMA. The original I-JEPA evaluation uses the target encoder (Appendix A of [<a href="#ref-ijepa">2</a>]).</figcaption>
+</figure>
+</section>
+
+<section id="representations">
+<h2>3. Why predict in representation space?</h2>
+<p>Pixel reconstruction can require the model to account for details such as texture, color, and lighting, even when those details are not useful for the downstream task. The hypothesis behind latent prediction is that a learned target space can retain predictable, high-level information while suppressing less relevant variation.</p>
+<figure class="interactive-figure">
+<div class="figure-toolbar">
+<div class="control-inline"><label for="ref-photo">Reference image</label><select id="ref-photo"><option value="flower">Flower</option><option value="china">Temple</option></select></div>
+<div class="control-inline"><label for="variation">Comparison</label><select id="variation"><option value="same">Same image, perturbed</option><option value="other">Different photograph</option></select><button id="feature-reset">Reset</button></div></div>
+<div class="perturbation-controls">
+<div><label class="range-label" for="tone">Color tint <output id="tone-out"></output></label><input id="tone" type="range" min="-100" max="100" value="40"></div>
+<div><label class="range-label" for="brightness">Brightness <output id="brightness-out"></output></label><input id="brightness" type="range" min="-60" max="60" value="20"></div>
+<div><label class="range-label" for="noise">Noise <output id="noise-out"></output></label><input id="noise" type="range" min="0" max="65" value="25"></div>
+</div>
+<div class="reference-pair">
+<div><canvas id="ref-image" width="192" height="192" role="img" aria-label="Reference image"></canvas><div class="subcaption">(a) Reference</div></div>
+<div><canvas id="changed-image" width="192" height="192" role="img" aria-label="Modified comparison image"></canvas><div class="subcaption">(b) Comparison</div></div>
+<div><canvas id="ref-feature" width="192" height="192" role="img" aria-label="Reference coarse feature heatmap"></canvas><div class="subcaption">(c) Features of (a)</div></div>
+<div><canvas id="changed-feature" width="192" height="192" role="img" aria-label="Comparison coarse feature heatmap"></canvas><div class="subcaption">(d) Features of (b)</div></div>
+</div>
+<table class="distance-table"><thead><tr><th>Space</th><th>Distance</th><th>Definition</th></tr></thead><tbody><tr><td>RGB pixels</td><td><span id="pixel-score">—</span><div class="meter"><div id="pixel-bar" class="mae-fill"></div></div></td><td>Root-mean-square difference / 255</td></tr><tr><td>Coarse features</td><td><span id="feature-score">—</span><div class="meter"><div id="feature-bar" class="jepa-fill"></div></div></td><td>Cosine distance / 2</td></tr></tbody></table>
+<figcaption><b>Figure 3.</b> A hand-designed feature-space experiment. The features are standardized grayscale means over an 8 &times; 8 grid (blue = below mean, orange = above mean). Vary the perturbations or change the comparison image. Both distances lie in [0, 1], but have different definitions and should not be compared as identical measures.</figcaption>
+</figure>
+<p><strong>Interpretation.</strong> Averaging and standardization deliberately reduce sensitivity to some changes in appearance, while retaining coarse spatial structure. This illustrates what changing the target space can do. It is not a simulation of learned I-JEPA embeddings and does not demonstrate semantic invariance in the trained model.</p>
+</section>
+
+<section id="results">
+<h2>4. Reported experimental results</h2>
+<p>Selected values from Tables 1, 2 and 7 of Assran et al. [<a href="#ref-ijepa">2</a>], with architecture and pretraining epoch counts shown. These are published benchmark results, not experiments performed by this website.</p>
+<figure class="interactive-figure results">
+<div class="figure-toolbar"><div class="seg results-tabs" role="group" aria-label="Evaluation protocol"><button class="active" data-bench="linear" aria-pressed="true">Linear probe</button><button data-bench="lowshot" aria-pressed="false">1% labels</button><button data-bench="ablation" aria-pressed="false">Target ablation</button></div><label class="control-inline" id="scale-label">Backbone <select id="scale"></select></label></div>
+<div class="result-header"><h3 id="result-title"></h3><p id="result-desc"></p></div>
+<div id="chart" class="chart" aria-live="polite"></div>
+<p class="chart-annotation"><strong id="delta"></strong> <span>difference (I-JEPA minus pixel baseline).</span></p>
+<figcaption><b>Figure 4.</b> ImageNet-1K top-1 classification accuracy. <span id="result-note"></span> The bars start at zero; epoch counts are not a direct measure of compute cost.</figcaption>
+</figure>
+</section>
+
+<section id="references" class="references">
+<h2>References</h2>
+<ol>
+<li id="ref-mae">K. He et al. <a href="https://arxiv.org/abs/2111.06377">Masked Autoencoders Are Scalable Vision Learners.</a> CVPR, 2022.</li>
+<li id="ref-ijepa">M. Assran et al. <a href="https://arxiv.org/abs/2301.08243">Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture.</a> CVPR, 2023.</li>
+</ol>
+<p class="notation">Sample photographs from the scikit-learn dataset; see <a href="assets/ATTRIBUTION.md">image attribution and licenses</a>.</p>
+</section>
+<footer>Seminar companion &middot; Heidelberg University <a href="#top">Back to top</a></footer>
+</main>
+</body>
+</html>
